@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+app=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+qt=${IMX91_QT_DIR:-$app/../imx91-qt}
+exec "$qt/run-qt" "$app/imx91-radio" --fullscreen "$@"

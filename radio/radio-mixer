@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+if [ "$#" -ne 2 ]; then
+    printf 'Usage: %s ALSA_CARD GAIN\n' "$0" >&2
+    exit 2
+fi
+amixer -q -c "$1" cset 'name=DACL Playback Volume' "$2"
+amixer -q -c "$1" cset 'name=DACR Playback Volume' "$2"

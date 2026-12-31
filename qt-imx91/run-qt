@@ -1,0 +1,54 @@
+#!/bin/sh
+set -eu
+
+prefix=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+export LD_LIBRARY_PATH="$prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export QT_PLUGIN_PATH="$prefix/plugins"
+export QT_QPA_FONTDIR="$prefix/fonts"
+
+case "${LC_ALL:-${LC_CTYPE:-${LANG:-C}}}" in
+    C|POSIX|C.UTF-8|C.utf8)
+        export LOCPATH="$prefix/locale${LOCPATH:+:$LOCPATH}" LC_ALL=C.UTF-8
+        ;;
+esac
+
+if [ -z "${QT_QPA_PLATFORM:-}" ]; then
+    fb=${IMX91_FB:-/dev/fb0}
+    tty=${IMX91_TTY:-/dev/tty1}
+    touch=${IMX91_TOUCH:-}
+    if [ ! -c "$fb" ] || [ ! -r "$fb" ] || [ ! -w "$fb" ]; then
+        printf 'Framebuffer unavailable: %s\n' "$fb" >&2
+        exit 1
+    fi
+
+    if [ -z "$touch" ]; then
+        for device in /sys/class/input/event*/device; do
+            [ -r "$device/name" ] || continue
+            IFS= read -r name < "$device/name"
+            case "$name" in
+                *Goodix*|*GT911*)
+                    if [ -n "$touch" ]; then
+                        printf 'Multiple touch devices found. Set IMX91_TOUCH=/dev/input/eventN.\n' >&2
+                        exit 1
+                    fi
+                    event=${device%/device}
+                    touch="/dev/input/${event##*/}"
+                    ;;
+            esac
+        done
+    fi
+    if [ ! -c "$touch" ] || [ ! -r "$touch" ]; then
+        printf 'GT911 unavailable. Check /proc/bus/input/devices or set IMX91_TOUCH.\n' >&2
+        exit 1
+    fi
+
+    export QT_QPA_PLATFORM="linuxfb:fb=$fb:tty=$tty"
+    export QT_QPA_FB_HIDECURSOR=1
+    export QT_QPA_EVDEV_TOUCHSCREEN_PARAMETERS="$touch${IMX91_TOUCH_OPTIONS:+:$IMX91_TOUCH_OPTIONS}"
+    printf 'Qt LinuxFB: %s, touch: %s, VT: %s\n' "$fb" "$touch" "$tty" >&2
+fi
+
+if [ "$#" -eq 0 ]; then
+    set -- "$prefix/bin/imx91-qt-touch"
+fi
+exec "$@"
